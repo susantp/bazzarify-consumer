@@ -25,6 +25,7 @@ const payload = {
         mode: "tenant_managed",
         status: "in_transit",
         tracking_reference: null,
+        delivery_promise: null,
         items: [
           {
             order_item_uuid: "019bf642-c317-7253-a8fc-85d11fcb2a52",
@@ -87,5 +88,39 @@ describe("GetOrderTrackingResponsePayload", () => {
     expect(parsed.tracking.delivery_units[0].timeline[0]).not.toHaveProperty(
       "actor_user_uuid",
     );
+  });
+
+  it("accepts a finite delivery window and rejects private snapshot fields", () => {
+    const withPromise = {
+      ...payload,
+      tracking: {
+        ...payload.tracking,
+        delivery_units: payload.tracking.delivery_units.map((unit) => ({
+          ...unit,
+          delivery_promise: {
+            estimate_from: "2026-12-01",
+            estimate_to: "2026-12-03",
+            timezone: "Asia/Kathmandu",
+          },
+        })),
+      },
+    };
+    expect(GetOrderTrackingResponsePayload.safeParse(withPromise).success).toBe(
+      true,
+    );
+
+    const withPrivateSnapshot = {
+      ...withPromise,
+      tracking: {
+        ...withPromise.tracking,
+        delivery_units: withPromise.tracking.delivery_units.map((unit) => ({
+          ...unit,
+          delivery_promise: { ...unit.delivery_promise, amount_minor: 320 },
+        })),
+      },
+    };
+    expect(
+      GetOrderTrackingResponsePayload.safeParse(withPrivateSnapshot).success,
+    ).toBe(false);
   });
 });
